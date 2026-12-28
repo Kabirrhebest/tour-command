@@ -48,6 +48,11 @@ self.addEventListener('fetch', (event) => {
         // Some servers add "Vary: Origin"; without this option the saved script would be skipped.
         const hit = await caches.match(req, { ignoreVary: true });
         if (hit) return hit;
+        // Offline, any saved size of a photo is better than a gap.
+        if (/-(1600|2400)\.webp$/.test(url.pathname)) {
+          const small = await caches.match(req.url.replace(/-(1600|2400)\.webp$/, '-800.webp'), { ignoreVary: true });
+          if (small) return small;
+        }
         if (req.mode === 'navigate') return (await caches.match('./index.html')) || (await caches.match('./'));
         return Response.error();
       }),
