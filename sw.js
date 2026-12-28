@@ -1,5 +1,5 @@
 /*
- * TripTijori offline support. The app's own files are fetched fresh when the
+ * Trip Tijori offline support. The app's own files are fetched fresh when the
  * phone is online (so updates arrive straight away) and served from this cache
  * when it is offline. Weather, maps and other services are never cached here.
  * Tour data lives in IndexedDB, not in this cache.
@@ -11,6 +11,11 @@ self.addEventListener('install', (event) => {
     caches
       .open(CACHE)
       .then((c) => c.addAll(['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png']))
+      // The rest of the app, one file at a time: one missing file must not stop the update.
+      .then(() => fetch('./offline.json', { cache: 'no-store' }))
+      .then((r) => (r.ok ? r.json() : []))
+      .then((list) => caches.open(CACHE).then((c) => Promise.allSettled(list.map((f) => c.add(f)))))
+      .catch(() => undefined)
       .then(() => self.skipWaiting()),
   );
 });
@@ -19,7 +24,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('triptijori-') && k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -40,7 +45,8 @@ self.addEventListener('fetch', (event) => {
         return res;
       })
       .catch(async () => {
-        const hit = await caches.match(req);
+        // Some servers add "Vary: Origin"; without this option the saved script would be skipped.
+        const hit = await caches.match(req, { ignoreVary: true });
         if (hit) return hit;
         if (req.mode === 'navigate') return (await caches.match('./index.html')) || (await caches.match('./'));
         return Response.error();
