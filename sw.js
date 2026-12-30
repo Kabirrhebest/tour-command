@@ -34,6 +34,8 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  // The offline map is large and the app keeps its own copy, so it is never saved here as well.
+  if (url.pathname.includes('/maps/')) return;
 
   event.respondWith(
     fetch(req)
